@@ -301,11 +301,10 @@ const F=[
 ["hummus","🧆","Hummus","10 oz","lg",2,470,22,40,27,4,17,0.1,[]],
 ["lentils","🍲","Lentils, dry","1 lb","lg",1,1597,112,288,5,1,49,0.3,["fiber"]],
 ["oats","🥣","Rolled oats","3.5 cups dry","gr",2,1061,37,190,18,3,28,0.1,["whole grain"]],
-["brice","🍚","Brown rice","2 cups dry","gr",2,1358,28,282,12,2,13,0.1,["whole grain"]],
-["srice","🍙","Sushi rice","2 cups dry","gr",1,1440,26,316,2,1,4,0,["refined"]],
-["quinoa","🌾","Quinoa","2 cups dry","gr",1,1251,48,218,21,2,24,0.9,["whole grain"]],
+["srice","🍙","Sushi rice","2 cups dry","gr",2,1440,26,316,2,1,4,0,["white rice"]],
+["quinoa","🌾","Quinoa","2 cups dry","gr",2,1251,48,218,21,2,24,0.9,["whole grain"]],
 ["pasta","🍝","Whole-wheat pasta","1 lb","gr",1,1580,66,340,6,1,36,0.1,["whole grain"]],
-["bread","🍞","Whole-grain bread","1 loaf","gr",1,2200,100,400,30,6,60,0.3,["whole grain"]],
+["bread","🍞","Whole-grain bread","1 loaf","gr",2,2200,100,400,30,6,60,0.3,["whole grain"]],
 ["sweetp","🍠","Sweet potatoes","7 medium","vg",2,783,15,183,1,0,27,0,[]],
 ["spinach","🥬","Spinach or kale","1 large bag","vg",2,65,8,10,1,0,6,0.3,[]],
 ["broc","🥦","Broccoli","1 lb","vg",2,154,13,30,2,0,12,0.1,[]],
@@ -322,10 +321,11 @@ const F=[
 ["flax","🌻","Ground flaxseed","7 tbsp","ns",2,262,9,14,21,2,13,11.2,["omega-3"]],
 ["chia","🫙","Chia seeds","3 tbsp","ns",2,175,6,15,11,1,12,6.4,["omega-3"]],
 ["oil","🫒","Olive oil","7 tbsp","ns",2,840,0,0,95,13,0,0.7,["for cooking"]],
-["almond","🥜","Almonds","1 cup","ns",1,828,30,31,71,5,18,0,[]]
+["almond","🥜","Almonds","1 cup","ns",2,828,30,31,71,5,18,0,[]]
 ].map(a=>({id:a[0],e:a[1],name:a[2],por:a[3],cat:a[4],def:a[5],col:a[5],cal:a[6],p:a[7],c:a[8],f:a[9],sf:a[10],fib:a[11],o3:a[12],tags:a[13]}));
 
-const DEF_T={cal:2600,p:150,sf:20,fib:38,o3:2};
+const DEF_T={cal:2900,p:150,sf:22,fib:40,o3:2};
+const VERSION=2;
 const METERS=[ // label, short, key, unit, kind
   ["Protein","Protein","p","g","min"],["Calories","Calories","cal","","near"],["Fiber","Fiber","fib","g","min"],["Omega-3","Omega-3","o3","g","min"],["Saturated fat","Sat fat","sf","g","max"]];
 const RANKS=["Snacker","Line Cook","Prep Cook","Sous Chef","Head Chef","Pantry Pro","Pantry Legend"];
@@ -353,13 +353,15 @@ const dname=(i,o={weekday:"short"})=>dayDate(i).toLocaleDateString(undefined,o);
 
 /* ---------- state ---------- */
 const KEY="pantryPrep.v3";
-function save(){const cols={};F.forEach(x=>{if(x.col!==x.def)cols[x.id]=x.col});try{localStorage.setItem(KEY,JSON.stringify({cols,targets:T,xp,weeks,tab,log,weekStart}))}catch(e){}}
+function save(){const cols={};F.forEach(x=>{if(x.col!==x.def)cols[x.id]=x.col});try{localStorage.setItem(KEY,JSON.stringify({v:VERSION,cols,targets:T,xp,weeks,tab,log,weekStart}))}catch(e){}}
 function load(){
   let s=null;
   try{s=JSON.parse(localStorage.getItem(KEY))||JSON.parse(localStorage.getItem("pantryPrep.v2"))}catch(e){}
   if(s&&typeof s==="object"){
     F.forEach(x=>{const c=s.cols&&s.cols[x.id];if(c===1||c===2)x.col=c;if(c===3)x.col=2});
     if(s.targets)for(const k in DEF_T){const v=+s.targets[k];if(v>0)T[k]=v}
+    // v2: move targets still on the old 2600-cal defaults to the 2900-cal plan
+    if(!(s.v>=2)){if(T.cal===2600)T.cal=2900;if(T.fib===38)T.fib=40;if(T.sf===20)T.sf=22}
     if(+s.xp>=0)xp=+s.xp; if(+s.weeks>=0)weeks=+s.weeks; if([1,2,3].includes(s.tab))tab=s.tab;
     if(Array.isArray(s.log)&&s.log.length===7)log=s.log.map(d=>{const o={};if(d&&typeof d==="object")for(const id in d){const n=Math.floor(+d[id]);if(byId(id)&&n>0)o[id]=Math.min(PORTIONS,n)}return o});
     if(typeof s.weekStart==="string"&&/^\d{4}-\d\d-\d\d$/.test(s.weekStart))weekStart=s.weekStart;
@@ -424,7 +426,7 @@ function pips(x,hl){
   const t=hl==null?used(x.id):(log[hl][x.id]||0),o=used(x.id)-t;
   return `<span class="pips" aria-hidden="true">${Array.from({length:PORTIONS},(_,i)=>`<i class="${i<o?"o":i<o+t?"t":""}"></i>`).join("")}</span>`;
 }
-const tagHTML=x=>x.tags.map(t=>`<span class="tag${t==="high sat fat"||t==="refined"?" bad":t==="omega-3"||t==="fiber"||t==="whole grain"?" good":""}">${esc(t)}</span>`).join("");
+const tagHTML=x=>x.tags.map(t=>`<span class="tag${t==="high sat fat"?" bad":t==="omega-3"||t==="fiber"||t==="whole grain"?" good":""}">${esc(t)}</span>`).join("");
 
 function card(x,enter){
   let a="",meta;
@@ -669,7 +671,7 @@ document.addEventListener("click",e=>{
   else if(a==="doreset"){F.forEach(x=>x.col=x.def);T={...DEF_T};xp=0;weeks=0;tab=2;filter="all";prevStars=-1;log=[{},{},{},{},{},{},{}];weekStart=iso(new Date());day=0;save();render();closeSheet();toast("↺ Fresh start")}
 });
 
-load();render();
+load();save();render();
 // Roll the "today" marker over at midnight / when the app is reopened
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
 try{if(!localStorage.getItem("pantryPrep.seen")){localStorage.setItem("pantryPrep.seen","1");setTimeout(helpSheet,400)}}catch(e){}
